@@ -1,0 +1,313 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CaraTool Accelerometer</title>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: "Segoe UI", sans-serif; margin: 0; background: linear-gradient(180deg, #edf4ff 0%, #f8fafc 100%); color: #1f2937; }
+    .wrap { max-width: 720px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
+    h1 { margin-top: 0; font-size: 1.2rem; }
+    .top-grid { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .section { margin-top: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 12px; }
+    .k { font-size: 0.85rem; color: #6b7280; }
+    .v { font-size: 1.3rem; font-weight: 700; }
+    .level-layout { display: grid; grid-template-columns: auto 1fr; gap: 16px; }
+    .pitch-text { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+    .pitch-gauge-wrapper { display: flex; flex-direction: column; justify-content: center; }
+    .roll-gauge-wrapper { display: flex; flex-direction: column; justify-content: center; }
+    .roll-text { display: flex; justify-content: space-between; align-items: center; }
+    .roll-panel { margin-top: 16px; grid-column: 1 / -1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; }
+    .gauge { position: relative; height: 42px; width: 100%; border-radius: 999px; overflow: hidden; background: linear-gradient(90deg, #e5e7eb 0%, #fef3c7 50%, #e5e7eb 100%); box-shadow: inset 0 1px 4px rgba(0,0,0,0.08); }
+    .gauge + .gauge { margin-top: 12px; }
+    .gauge-axis { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: #6b7280; }
+    .gauge-center { position: absolute; top: 6px; bottom: 6px; left: calc(50% - 1px); width: 2px; background: rgba(31,41,55,0.15); }
+    .gauge-fill { position: absolute; top: 0; bottom: 0; left: 50%; width: 0%; background: linear-gradient(90deg, #10b981 0%, #f59e0b 60%, #ef4444 100%); transform-origin: left center; transition: transform 120ms linear, width 120ms linear; }
+    .gauge-fill.neg { left: auto; right: 50%; transform-origin: right center; }
+    .gauge-badge { position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; margin-left: -8px; border-radius: 50%; background: #111827; box-shadow: 0 2px 8px rgba(0,0,0,0.2); transition: left 120ms linear; }
+    .bubble { position: relative; aspect-ratio: 1; min-height: 180px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #ffffff 0%, #eef6ff 55%, #dbeafe 100%); border: 10px solid #d1d5db; box-shadow: inset 0 2px 12px rgba(255,255,255,0.8), inset 0 -6px 12px rgba(0,0,0,0.05); }
+    .bubble-cross-h, .bubble-cross-v { position: absolute; background: rgba(31,41,55,0.16); }
+    .bubble-cross-h { left: 14%; right: 14%; top: calc(50% - 1px); height: 2px; }
+    .bubble-cross-v { top: 14%; bottom: 14%; left: calc(50% - 1px); width: 2px; }
+    .bubble-dot { position: absolute; width: 28px; height: 28px; left: calc(50% - 14px); top: calc(50% - 14px); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fde68a 0%, #f59e0b 55%, #d97706 100%); box-shadow: 0 3px 10px rgba(0,0,0,0.22); transition: transform 120ms linear; }
+    .slider-wrap { margin-top: 16px; }
+    .config-wrap { margin-top: 16px; }
+    .calibration-wrap { margin-top: 18px; }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn { border: 0; border-radius: 10px; padding: 11px 12px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #1f6feb; color: #ffffff; }
+    .btn-secondary { background: #e5e7eb; color: #111827; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status-text { margin-top: 8px; font-size: 0.85rem; color: #4b5563; min-height: 1.2em; }
+    select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; font-size: 0.95rem; }
+    input[type=range] { width: 100%; }
+    .pitch-panel { display: flex; flex-direction: column; gap: 12px; }
+    .vertical-gauge-panel { align-items: flex-end; }
+    .vertical-gauge { width: 42px; height: 100%; display: flex; flex-direction: column; position: relative; border-radius: 999px; overflow: hidden; background: linear-gradient(180deg, #e5e7eb 0%, #fef3c7 50%, #e5e7eb 100%); box-shadow: inset 0 1px 4px rgba(0,0,0,0.08); margin-right: 8px; min-height: 180px; }
+    .gauge-center-vertical { position: absolute; left: 6px; right: 6px; top: calc(50% - 1px); height: 2px; background: rgba(31,41,55,0.15); }
+    .gauge-axis-vertical { position: absolute; left: 100%; top: 0; width: 60px; font-size: 0.8rem; color: #6b7280; text-align: left; line-height: 1.1; pointer-events: none; }
+    .gauge-fill-vertical { position: absolute; left: 0; right: 0; height: 0%; background: linear-gradient(180deg, #10b981 0%, #f59e0b 60%, #ef4444 100%); transform-origin: top center; transition: height 120ms linear, top 120ms linear; top: 50%; }
+    .gauge-fill-vertical.neg { background: linear-gradient(0deg, #10b981 0%, #f59e0b 60%, #ef4444 100%); top: 50%; transform-origin: bottom center; }
+    .gauge-badge-vertical { position: absolute; left: 50%; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #111827; box-shadow: 0 2px 8px rgba(0,0,0,0.2); transition: top 120ms linear; top: 50%; }
+    @media (max-width: 640px) {
+      .bubble { min-height: 120px; }
+      .vertical-gauge { height: 100%; min-height: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="top-grid">
+        <div><div class="k">Temperature</div><div class="v" id="temp">--.- &deg;C</div></div>
+        <div><div class="k">Humidity</div><div class="v" id="hum">--.- %</div></div>
+
+      </div>
+      <div class="section">
+        <h1>Car Level</h1>
+        <div class="level-layout">
+          <div class="pitch-text">
+            <div class="k">Pitch (Front/Back)</div><div class="v" id="pitch">0.0 &deg;</div>
+          </div>
+          <div class="pitch-gauge-wrapper">
+            <div class="gauge vertical-gauge" aria-hidden="true">
+              <div class="gauge-center-vertical"></div>
+              <div class="gauge-axis-vertical">Front High<br>Rear High</div>
+              <div class="gauge-fill-vertical" id="pitch-fill"></div>
+              <div class="gauge-fill-vertical neg" id="pitch-fill-neg"></div>
+              <div class="gauge-badge-vertical" id="pitch-badge"></div>
+            </div>
+          </div>
+          <div class="bubble" aria-hidden="true">
+            <div class="bubble-cross-h"></div>
+            <div class="bubble-cross-v"></div>
+            <div class="bubble-dot" id="level-dot"></div>
+          </div>
+          <div></div>
+          <div class="roll-gauge-wrapper">
+            <div class="gauge" aria-hidden="true">
+              <div class="gauge-center"></div>
+              <div class="gauge-axis">Left High / Right High</div>
+              <div class="gauge-fill" id="roll-fill"></div>
+              <div class="gauge-fill neg" id="roll-fill-neg"></div>
+              <div class="gauge-badge" id="roll-badge"></div>
+            </div>
+          </div>
+          <div></div>
+          <div class="roll-text">
+            <div class="k">Roll (Left/Right)</div><div class="v" id="roll">0.0 &deg;</div>
+          </div>
+        </div>
+      </div>
+      <div class="section config-wrap">
+        <div class="k">Pitch/Roll Filter</div>
+        <select id="angle-filter">
+          <option value="1">Unfiltered</option>
+          <option value="2">2 values</option>
+          <option value="4">4 values</option>
+          <option value="8">8 values</option>
+          <option value="16">16 values</option>
+        </select>
+      </div>
+      <div class="section">
+        <h1>Live Accelerometer</h1>
+        <div class="grid">
+          <div><div class="k">X (m/s^2)</div><div class="v" id="x">0.00</div></div>
+          <div><div class="k">Y (m/s^2)</div><div class="v" id="y">0.00</div></div>
+          <div><div class="k">Z (m/s^2)</div><div class="v" id="z">0.00</div></div>
+          <div><div class="k">|a| (g)</div><div class="v" id="g">0.00</div></div>
+        </div>
+      </div>
+      <div class="slider-wrap section">
+        <div class="k">Display Backlight: <span id="blv">50</span>%</div>
+        <input id="bl" type="range" min="0" max="100" step="1" value="50" />
+      </div>
+      <div class="calibration-wrap section">
+        <div class="k">Accelerometer Calibration</div>
+        <div class="button-row">
+          <button id="calibrate-btn" class="btn btn-primary" type="button">Calibrate Level</button>
+          <button id="reset-cal-btn" class="btn btn-secondary" type="button">Reset Calibration</button>
+        </div>
+        <div id="cal-status" class="status-text"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const bl = document.getElementById('bl');
+    const blv = document.getElementById('blv');
+    const angleFilter = document.getElementById('angle-filter');
+    const pitchFill = document.getElementById('pitch-fill');
+    const pitchFillNeg = document.getElementById('pitch-fill-neg');
+    const pitchBadge = document.getElementById('pitch-badge');
+    const rollFill = document.getElementById('roll-fill');
+    const rollFillNeg = document.getElementById('roll-fill-neg');
+    const rollBadge = document.getElementById('roll-badge');
+    const levelDot = document.getElementById('level-dot');
+    const calibrateBtn = document.getElementById('calibrate-btn');
+    const resetCalBtn = document.getElementById('reset-cal-btn');
+    const calStatus = document.getElementById('cal-status');
+
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function updateGauge(value, fillPos, fillNeg, badge) {
+      const maxAngle = 15;
+      const normalized = clamp(value / maxAngle, -1, 1);
+      const percent = Math.abs(normalized) * 50;
+        // For vertical: fillPos grows up from center, fillNeg grows down from center
+        if (normalized > 0) {
+          fillPos.style.height = `${percent}%`;
+          fillPos.style.top = `${50 - percent}%`;
+        } else {
+          fillPos.style.height = '0%';
+          fillPos.style.top = '50%';
+        }
+        if (normalized < 0) {
+          fillNeg.style.height = `${percent}%`;
+          fillNeg.style.top = '50%';
+        } else {
+          fillNeg.style.height = '0%';
+          fillNeg.style.top = '50%';
+        }
+        badge.style.top = `${50 - normalized * 40}%`;
+    }
+
+    function updatePitchGauge(value, fillPos, fillNeg, badge) {
+      const maxAngle = 15;
+      const normalized = clamp(value / maxAngle, -1, 1);
+      const percent = Math.abs(normalized) * 50;
+
+      fillPos.style.width = normalized < 0 ? `${percent}%` : '0%';
+      fillNeg.style.width = normalized > 0 ? `${percent}%` : '0%';
+      badge.style.left = `${50 - normalized * 40}%`;
+    }
+
+    function updateLevelDot(pitch, roll) {
+      const maxAngle = 15;
+      const x = clamp(roll / maxAngle, -1, 1) * -46;
+      const y = clamp(pitch / maxAngle, -1, 1) * -46;
+      levelDot.style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    async function loadAngleFilter() {
+      try {
+        const r = await fetch('/api/angle-filter');
+        const d = await r.json();
+        angleFilter.value = d.samples;
+      } catch (e) {
+        // Keep default selection if request fails.
+      }
+    }
+
+    async function refresh() {
+      try {
+        const r = await fetch('/api/accel');
+        const d = await r.json();
+        document.getElementById('temp').textContent = Number.isFinite(d.temperature) ? `${d.temperature.toFixed(1)} \u00B0C` : '--.- \u00B0C';
+        document.getElementById('hum').textContent = Number.isFinite(d.humidity) ? `${d.humidity.toFixed(1)} %` : '--.- %';
+
+        document.getElementById('pitch').textContent = `${d.pitch.toFixed(1)} \u00B0`;
+        document.getElementById('roll').textContent = `${d.roll.toFixed(1)} \u00B0`;
+        updateGauge(d.pitch, pitchFill, pitchFillNeg, pitchBadge);
+        updatePitchGauge(d.roll, rollFill, rollFillNeg, rollBadge);
+        updateLevelDot(d.pitch, d.roll);
+        document.getElementById('x').textContent = d.x.toFixed(2);
+        document.getElementById('y').textContent = d.y.toFixed(2);
+        document.getElementById('z').textContent = d.z.toFixed(2);
+        document.getElementById('g').textContent = d.g.toFixed(2);
+      } catch (e) {
+        // Keep last displayed values if request fails.
+      }
+    }
+
+    async function loadBacklight() {
+      try {
+        const r = await fetch('/api/backlight');
+        const d = await r.json();
+        bl.value = d.percent;
+        blv.textContent = d.percent;
+      } catch (e) {
+        // Keep default slider value if request fails.
+      }
+    }
+
+    function setCalibrationButtonsEnabled(enabled) {
+      calibrateBtn.disabled = !enabled;
+      resetCalBtn.disabled = !enabled;
+    }
+
+    function formatCalibrationStatus(data) {
+      if (!data.enabled) {
+        return 'Calibration inactive. Device reports raw level values.';
+      }
+      return `Calibration active (${data.samples} samples). Offsets: pitch ${data.pitchOffset.toFixed(2)}\u00B0, roll ${data.rollOffset.toFixed(2)}\u00B0`;
+    }
+
+    async function loadCalibrationStatus() {
+      try {
+        const r = await fetch('/api/calibration');
+        const d = await r.json();
+        if (d.busy) {
+          calStatus.textContent = 'Calibration in progress... keep the setup still.';
+          setCalibrationButtonsEnabled(false);
+          return;
+        }
+        setCalibrationButtonsEnabled(true);
+        calStatus.textContent = formatCalibrationStatus(d);
+      } catch (e) {
+        calStatus.textContent = 'Calibration status unavailable.';
+      }
+    }
+
+    async function performCalibrationAction(action, busyText) {
+      try {
+        setCalibrationButtonsEnabled(false);
+        calStatus.textContent = busyText;
+        const r = await fetch(`/api/calibration?action=${action}`);
+        const d = await r.json();
+        calStatus.textContent = formatCalibrationStatus(d);
+      } catch (e) {
+        calStatus.textContent = 'Calibration request failed.';
+      } finally {
+        setCalibrationButtonsEnabled(true);
+      }
+    }
+
+    let filterTimer = null;
+    angleFilter.addEventListener('change', () => {
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(() => {
+        fetch(`/api/angle-filter?samples=${angleFilter.value}`);
+      }, 60);
+    });
+
+    let blTimer = null;
+    bl.addEventListener('input', () => {
+      blv.textContent = bl.value;
+      clearTimeout(blTimer);
+      blTimer = setTimeout(() => {
+        fetch(`/api/backlight?percent=${bl.value}`);
+      }, 60);
+    });
+
+    calibrateBtn.addEventListener('click', () => {
+      performCalibrationAction('calibrate', 'Calibrating... keep the setup perfectly level and still.');
+    });
+
+    resetCalBtn.addEventListener('click', () => {
+      performCalibrationAction('reset', 'Resetting calibration...');
+    });
+
+    loadAngleFilter();
+    loadBacklight();
+    loadCalibrationStatus();
+    refresh();
+    setInterval(refresh, 200);
+    setInterval(loadCalibrationStatus, 2000);
+  </script>
+</body>
+</html>
